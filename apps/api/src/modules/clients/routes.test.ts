@@ -8,8 +8,9 @@ import type { AppConfig } from "../../config/env.js";
 import { MemoryAuthRepository } from "../auth/memory-repository.js";
 import { hashPassword } from "../auth/password.js";
 import { signToken } from "../auth/jwt.js";
-import { UNAUTHORIZED } from "../auth/messages.js";
+import { INVALID_REQUEST, UNAUTHORIZED } from "../auth/messages.js";
 import type { UserRecord } from "../auth/types.js";
+import { CLIENT_NUMBER_TAKEN } from "./input.js";
 
 const rounds = 4;
 const secret = "f".repeat(32);
@@ -29,6 +30,18 @@ interface ListedClient {
 interface ClientQuery {
   where?: { companyId?: string };
   select?: Record<string, boolean>;
+}
+
+interface CreatedClient {
+  companyId?: string;
+  number?: number;
+  displayName?: string;
+  notes?: string | null;
+  isActive?: boolean;
+  id?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  sourceLeadId?: string;
 }
 
 const companyA: ListedClient = {
@@ -106,8 +119,18 @@ function clientsOf(companyId: string): ListedClient[] {
   return [];
 }
 
-async function listen(permissions: readonly string[]) {
+async function listen(
+  permissions: readonly string[],
+  taken: ReadonlyArray<{ companyId: string; number: number }> = [],
+) {
   const queries: ClientQuery[] = [];
+  const created: CreatedClient[] = [];
+  const numbers = new Map<string, Set<number>>();
+  for (const row of taken) {
+    const current = numbers.get(row.companyId) ?? new Set<number>();
+    current.add(row.number);
+    numbers.set(row.companyId, current);
+  }
   const prisma = {
     client: {
       findMany: async (args: ClientQuery) => {
@@ -121,6 +144,29 @@ async function listen(permissions: readonly string[]) {
           createdAt: client.createdAt,
           updatedAt: client.updatedAt,
         }));
+      },
+      create: async (args: { data: CreatedClient; select?: Record<string, boolean> }) => {
+        created.push(args.data);
+        queries.push({ select: args.select });
+        const companyId = args.data.companyId ?? "";
+        const number = args.data.number ?? 0;
+        const current = numbers.get(companyId) ?? new Set<number>();
+        if (current.has(number)) {
+          const error = new Error("Unique constraint failed");
+          Object.assign(error, { code: "P2002" });
+          throw error;
+        }
+        current.add(number);
+        numbers.set(companyId, current);
+        return {
+          id: "created-client",
+          number,
+          displayName: args.data.displayName,
+          notes: args.data.notes ?? null,
+          isActive: args.data.isActive,
+          createdAt: new Date("2026-03-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-03-01T00:00:00.000Z"),
+        };
       },
     },
   } as unknown as PrismaClient;
@@ -140,6 +186,7 @@ async function listen(permissions: readonly string[]) {
   return {
     base: `http://127.0.0.1:${port}`,
     queries,
+    created,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
@@ -159,6 +206,33 @@ async function getClients(base: string, token?: string) {
     body: (await response.json()) as unknown,
   };
 }
+
+async function postClient(
+  base: string,
+  body: unknown,
+  token?: string,
+  extra: { path?: string; headers?: Record<string, string> } = {},
+) {
+  const response = await fetch(`${base}${extra.path ?? "/clients"}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...extra.headers,
+    },
+    body: JSON.stringify(body),
+  });
+  return {
+    status: response.status,
+    body: (await response.json()) as unknown,
+  };
+}
+
+const validBody = {
+  number: 1,
+  displayName: "Cliente de Prueba",
+  notes: "Notas opcionales",
+};
 
 test("GET /clients sin autenticación es rechazado", async () => {
   const server = await listen(["clients.read"]);
@@ -295,6 +369,238 @@ test("GET /clients ignora un companyId enviado por el cliente", async () => {
         updatedAt: "2026-01-02T00:00:00.000Z",
       },
     ]);
+  } finally {
+    await server.close();
+  }
+});
+
+const createdClient = {
+  id: "created-client",
+  number: 1,
+  displayName: "Cliente de Prueba",
+  notes: "Notas opcionales",
+  isActive: true,
+  createdAt: "2026-03-01T00:00:00.000Z",
+  updatedAt: "2026-03-01T00:00:00.000Z",
+};
+
+test("POST /clients sin autenticación es rechazado", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const response = await postClient(server.base, validBody);
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.body, { error: { message: UNAUTHORIZED } });
+    assert.equal(server.created.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients rechaza un token password_change", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const token = signToken(
+      {
+        userId: "user-1",
+        companyId: "company-a",
+        passwordChangedAt: changedAt.toISOString(),
+        purpose: "password_change",
+      },
+      secret,
+    );
+    const response = await postClient(server.base, validBody, token);
+    assert.equal(response.status, 403);
+    assert.deepEqual(response.body, { error: { message: UNAUTHORIZED } });
+    assert.equal(server.created.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients responde 403 sin clients.write", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await postClient(server.base, validBody, accessToken());
+    assert.equal(response.status, 403);
+    assert.deepEqual(response.body, { error: { message: UNAUTHORIZED } });
+    assert.equal(server.created.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients crea el cliente con clients.write", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const response = await postClient(server.base, validBody, accessToken());
+    assert.equal(response.status, 201);
+    assert.deepEqual(response.body, createdClient);
+    assert.deepEqual(server.created[0], {
+      companyId: "company-a",
+      number: 1,
+      displayName: "Cliente de Prueba",
+      notes: "Notas opcionales",
+      isActive: true,
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients persiste el companyId del JWT", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const response = await postClient(server.base, validBody, accessToken());
+    assert.equal(response.status, 201);
+    assert.equal(server.created[0]?.companyId, "company-a");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients ignora companyId en el body", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const response = await postClient(
+      server.base,
+      { ...validBody, companyId: "empresa-falsa" },
+      accessToken(),
+    );
+    assert.equal(response.status, 201);
+    assert.equal(server.created[0]?.companyId, "company-a");
+    assert.equal("companyId" in (response.body as object), false);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients ignora companyId en el query", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const response = await postClient(server.base, validBody, accessToken(), {
+      path: "/clients?companyId=empresa-falsa",
+    });
+    assert.equal(response.status, 201);
+    assert.equal(server.created[0]?.companyId, "company-a");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients ignora el header X-Company-Id", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const response = await postClient(server.base, validBody, accessToken(), {
+      headers: { "x-company-id": "empresa-falsa" },
+    });
+    assert.equal(response.status, 201);
+    assert.equal(server.created[0]?.companyId, "company-a");
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients responde 409 si el número ya existe en la empresa", async () => {
+  const server = await listen(["clients.write"], [{ companyId: "company-a", number: 1 }]);
+  try {
+    const response = await postClient(server.base, validBody, accessToken());
+    assert.equal(response.status, 409);
+    assert.deepEqual(response.body, { error: { message: CLIENT_NUMBER_TAKEN } });
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients permite el mismo número en otra empresa", async () => {
+  const server = await listen(["clients.write"], [{ companyId: "company-b", number: 1 }]);
+  try {
+    const response = await postClient(server.base, validBody, accessToken());
+    assert.equal(response.status, 201);
+    assert.equal(server.created[0]?.companyId, "company-a");
+    assert.equal(server.created[0]?.number, 1);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients rechaza un number vacío o inválido", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    for (const number of ["", "CLI-001", "1", 0, -1, 1.5, null]) {
+      const response = await postClient(
+        server.base,
+        { ...validBody, number },
+        accessToken(),
+      );
+      assert.equal(response.status, 400);
+      assert.deepEqual(response.body, { error: { message: INVALID_REQUEST } });
+    }
+    assert.equal(server.created.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients rechaza un displayName vacío o inválido", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    for (const displayName of ["", "   ", 12, null]) {
+      const response = await postClient(
+        server.base,
+        { ...validBody, displayName },
+        accessToken(),
+      );
+      assert.equal(response.status, 400);
+      assert.deepEqual(response.body, { error: { message: INVALID_REQUEST } });
+    }
+    assert.equal(server.created.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients rechaza notes con un tipo inválido", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    for (const notes of [12, null, true]) {
+      const response = await postClient(
+        server.base,
+        { ...validBody, notes },
+        accessToken(),
+      );
+      assert.equal(response.status, 400);
+      assert.deepEqual(response.body, { error: { message: INVALID_REQUEST } });
+    }
+    assert.equal(server.created.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("POST /clients no deja que id, createdAt ni updatedAt controlen la entidad", async () => {
+  const server = await listen(["clients.write"]);
+  try {
+    const response = await postClient(
+      server.base,
+      {
+        ...validBody,
+        id: "id-del-cliente",
+        createdAt: "2000-01-01T00:00:00.000Z",
+        updatedAt: "2000-01-02T00:00:00.000Z",
+        isActive: false,
+        sourceLeadId: "lead-falso",
+      },
+      accessToken(),
+    );
+    assert.equal(response.status, 201);
+    assert.deepEqual(server.created[0], {
+      companyId: "company-a",
+      number: 1,
+      displayName: "Cliente de Prueba",
+      notes: "Notas opcionales",
+      isActive: true,
+    });
+    assert.deepEqual(response.body, createdClient);
   } finally {
     await server.close();
   }

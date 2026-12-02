@@ -4,6 +4,7 @@ import { requireAuth } from "../../middlewares/require-auth.js";
 import { requirePermission } from "../../middlewares/require-permission.js";
 import { UNAUTHORIZED } from "../auth/messages.js";
 import { AppError } from "../core/app-error.js";
+import { CLIENT_NUMBER_TAKEN, readNewClient } from "./input.js";
 
 const clientFields = {
   id: true,
@@ -53,3 +54,49 @@ clientsRouter.get(
     })().catch(next);
   },
 );
+
+clientsRouter.post(
+  "/clients",
+  authorize,
+  requirePermission("clients.write"),
+  (req, res, next) => {
+    void (async () => {
+      const auth = req.auth;
+      const prisma = req.app.locals.prisma;
+      if (!auth) {
+        throw new AppError(401, UNAUTHORIZED);
+      }
+      if (!prisma) {
+        throw new Error("Falta la conexión de base de datos.");
+      }
+      const input = readNewClient(req.body);
+      try {
+        const client = await prisma.client.create({
+          data: {
+            companyId: auth.companyId,
+            number: input.number,
+            displayName: input.displayName,
+            notes: input.notes,
+            isActive: true,
+          },
+          select: clientFields,
+        });
+        res.status(201).json(client);
+      } catch (error) {
+        if (isUniqueConflict(error)) {
+          throw new AppError(409, CLIENT_NUMBER_TAKEN);
+        }
+        throw error;
+      }
+    })().catch(next);
+  },
+);
+
+function isUniqueConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "P2002"
+  );
+}
