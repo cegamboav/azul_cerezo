@@ -27,10 +27,13 @@ export interface AppDependencies {
 export function createApp(dependencies: AppDependencies): express.Express {
   const app = express();
   app.disable("x-powered-by");
-  app.locals.prisma = dependencies.prisma;
 
   const repository =
     dependencies.authRepository ?? new PrismaAuthRepository(dependencies.prisma);
+  app.locals.prisma = dependencies.prisma;
+  app.locals.authRepository = repository;
+  app.locals.jwtSecret = dependencies.config.jwtSecret;
+  app.locals.authNow = dependencies.now;
   const rounds = dependencies.bcryptRounds ?? BCRYPT_ROUNDS;
   const attempts = createRateLimiter({ limit: 5, windowMs: FIFTEEN_MINUTES_MS });
 
