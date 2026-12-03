@@ -4,7 +4,7 @@ import { requireAuth } from "../../middlewares/require-auth.js";
 import { requirePermission } from "../../middlewares/require-permission.js";
 import { UNAUTHORIZED } from "../auth/messages.js";
 import { AppError } from "../core/app-error.js";
-import { CLIENT_NUMBER_TAKEN, readNewClient } from "./input.js";
+import { CLIENT_NOT_FOUND, CLIENT_NUMBER_TAKEN, readClientId, readNewClient } from "./input.js";
 
 const clientFields = {
   id: true,
@@ -51,6 +51,33 @@ clientsRouter.get(
         select: clientFields,
       });
       res.status(200).json(clients);
+    })().catch(next);
+  },
+);
+
+clientsRouter.get(
+  "/clients/:id",
+  authorize,
+  requirePermission("clients.read"),
+  (req, res, next) => {
+    void (async () => {
+      const auth = req.auth;
+      const prisma = req.app.locals.prisma;
+      if (!auth) {
+        throw new AppError(401, UNAUTHORIZED);
+      }
+      if (!prisma) {
+        throw new Error("Falta la conexión de base de datos.");
+      }
+      const id = readClientId(req.params.id);
+      const client = await prisma.client.findFirst({
+        where: { id, companyId: auth.companyId },
+        select: clientFields,
+      });
+      if (!client) {
+        throw new AppError(404, CLIENT_NOT_FOUND);
+      }
+      res.status(200).json(client);
     })().catch(next);
   },
 );

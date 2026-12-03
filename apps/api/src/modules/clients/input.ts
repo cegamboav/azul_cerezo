@@ -2,6 +2,9 @@ import { INVALID_REQUEST } from "../auth/messages.js";
 import { AppError } from "../core/app-error.js";
 
 export const CLIENT_NUMBER_TAKEN = "Ya existe un cliente con ese número.";
+export const CLIENT_NOT_FOUND = "Recurso no encontrado.";
+
+const CLIENT_ID = /^c[0-9a-z]{24}$/;
 
 const MAX_CLIENT_NUMBER = 2_147_483_647;
 
@@ -9,6 +12,13 @@ export interface NewClientInput {
   number: number;
   displayName: string;
   notes: string | null;
+}
+
+export function readClientId(value: unknown): string {
+  if (typeof value !== "string" || !CLIENT_ID.test(value)) {
+    throw new AppError(400, INVALID_REQUEST);
+  }
+  return value;
 }
 
 export function readNewClient(body: unknown): NewClientInput {

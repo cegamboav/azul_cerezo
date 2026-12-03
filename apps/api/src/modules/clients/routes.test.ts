@@ -10,7 +10,7 @@ import { hashPassword } from "../auth/password.js";
 import { signToken } from "../auth/jwt.js";
 import { INVALID_REQUEST, UNAUTHORIZED } from "../auth/messages.js";
 import type { UserRecord } from "../auth/types.js";
-import { CLIENT_NUMBER_TAKEN } from "./input.js";
+import { CLIENT_NOT_FOUND, CLIENT_NUMBER_TAKEN } from "./input.js";
 
 const rounds = 4;
 const secret = "f".repeat(32);
@@ -31,6 +31,15 @@ interface ClientQuery {
   where?: { companyId?: string };
   select?: Record<string, boolean>;
 }
+
+interface ClientLookup {
+  where?: { id?: string; companyId?: string };
+  select?: Record<string, boolean>;
+}
+
+const tenantClientId = "cjld2cjxh0000qzrmn831i7rn";
+const otherClientId = "ckq1x2y3z4a5b6c7d8e9f0ghi";
+const missingClientId = "clh0a1b2c3d4e5f6g7h8i9j0k";
 
 interface CreatedClient {
   companyId?: string;
@@ -124,6 +133,7 @@ async function listen(
   taken: ReadonlyArray<{ companyId: string; number: number }> = [],
 ) {
   const queries: ClientQuery[] = [];
+  const lookups: ClientLookup[] = [];
   const created: CreatedClient[] = [];
   const numbers = new Map<string, Set<number>>();
   for (const row of taken) {
@@ -144,6 +154,39 @@ async function listen(
           createdAt: client.createdAt,
           updatedAt: client.updatedAt,
         }));
+      },
+      findFirst: async (args: ClientLookup) => {
+        lookups.push(args);
+        const id = args.where?.id;
+        const companyId = args.where?.companyId;
+        const tenant = {
+          id: tenantClientId,
+          number: 1,
+          displayName: "Cliente sintético A",
+          notes: null,
+          isActive: true,
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+        };
+        const other = {
+          id: otherClientId,
+          number: 7,
+          displayName: "Cliente sintético B",
+          notes: "otra empresa",
+          isActive: true,
+          createdAt: new Date("2026-02-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-02-02T00:00:00.000Z"),
+        };
+        if (companyId === "company-a" && id === tenantClientId) {
+          return tenant;
+        }
+        if (companyId === "company-b" && id === otherClientId) {
+          return other;
+        }
+        if (companyId === undefined && id === otherClientId) {
+          return other;
+        }
+        return null;
       },
       create: async (args: { data: CreatedClient; select?: Record<string, boolean> }) => {
         created.push(args.data);
@@ -186,6 +229,7 @@ async function listen(
   return {
     base: `http://127.0.0.1:${port}`,
     queries,
+    lookups,
     created,
     close: () =>
       new Promise<void>((resolve, reject) => {
@@ -199,6 +243,25 @@ async function getClients(base: string, token?: string) {
     method: "GET",
     headers: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  return {
+    status: response.status,
+    body: (await response.json()) as unknown,
+  };
+}
+
+async function getClient(
+  base: string,
+  id: string,
+  token?: string,
+  extra: { path?: string; headers?: Record<string, string> } = {},
+) {
+  const response = await fetch(`${base}${extra.path ?? `/clients/${id}`}`, {
+    method: "GET",
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...extra.headers,
     },
   });
   return {
@@ -601,6 +664,178 @@ test("POST /clients no deja que id, createdAt ni updatedAt controlen la entidad"
       isActive: true,
     });
     assert.deepEqual(response.body, createdClient);
+  } finally {
+    await server.close();
+  }
+});
+
+const tenantClient = {
+  id: tenantClientId,
+  number: 1,
+  displayName: "Cliente sintético A",
+  notes: null,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-02T00:00:00.000Z",
+};
+
+const clientSelect = {
+  id: true,
+  number: true,
+  displayName: true,
+  notes: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+test("GET /clients/:id sin autenticación es rechazado", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await getClient(server.base, tenantClientId);
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.body, { error: { message: UNAUTHORIZED } });
+    assert.equal(server.lookups.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id rechaza un token password_change", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const token = signToken(
+      {
+        userId: "user-1",
+        companyId: "company-a",
+        passwordChangedAt: changedAt.toISOString(),
+        purpose: "password_change",
+      },
+      secret,
+    );
+    const response = await getClient(server.base, tenantClientId, token);
+    assert.equal(response.status, 403);
+    assert.deepEqual(response.body, { error: { message: UNAUTHORIZED } });
+    assert.equal(server.lookups.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id responde 403 sin clients.read", async () => {
+  const server = await listen(["quotes.read"]);
+  try {
+    const response = await getClient(server.base, tenantClientId, accessToken());
+    assert.equal(response.status, 403);
+    assert.deepEqual(response.body, { error: { message: UNAUTHORIZED } });
+    assert.equal(server.lookups.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id devuelve el cliente del tenant autenticado", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await getClient(server.base, tenantClientId, accessToken());
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, tenantClient);
+    assert.deepEqual(server.lookups[0], {
+      where: { id: tenantClientId, companyId: "company-a" },
+      select: clientSelect,
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id responde 404 si el cliente no existe", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await getClient(server.base, missingClientId, accessToken());
+    assert.equal(response.status, 404);
+    assert.deepEqual(response.body, { error: { message: CLIENT_NOT_FOUND } });
+    assert.deepEqual(server.lookups[0]?.where, {
+      id: missingClientId,
+      companyId: "company-a",
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id responde 404 si el cliente es de otro tenant", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await getClient(server.base, otherClientId, accessToken());
+    assert.equal(response.status, 404);
+    assert.deepEqual(response.body, { error: { message: CLIENT_NOT_FOUND } });
+    assert.equal(JSON.stringify(response.body).includes("Cliente sintético B"), false);
+    assert.equal(JSON.stringify(response.body).includes(otherClientId), false);
+    assert.deepEqual(server.lookups[0]?.where, {
+      id: otherClientId,
+      companyId: "company-a",
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id usa el companyId del JWT", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await getClient(server.base, tenantClientId, accessToken());
+    assert.equal(response.status, 200);
+    assert.equal(server.lookups[0]?.where?.companyId, "company-a");
+    assert.equal(server.lookups[0]?.where?.id, tenantClientId);
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id ignora companyId en el query", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await getClient(server.base, tenantClientId, accessToken(), {
+      path: `/clients/${tenantClientId}?companyId=empresa-falsa`,
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, tenantClient);
+    assert.equal(server.lookups[0]?.where?.companyId, "company-a");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id ignora el header X-Company-Id", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    const response = await getClient(server.base, tenantClientId, accessToken(), {
+      headers: { "x-company-id": "empresa-falsa" },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, tenantClient);
+    assert.equal(server.lookups[0]?.where?.companyId, "company-a");
+  } finally {
+    await server.close();
+  }
+});
+
+test("GET /clients/:id rechaza un id inválido", async () => {
+  const server = await listen(["clients.read"]);
+  try {
+    for (const id of [
+      "client-a",
+      "CLI-001",
+      "CJLD2CJXH0000QZRMN831I7RN",
+      "c123",
+      "ajld2cjxh0000qzrmn831i7rn",
+    ]) {
+      const response = await getClient(server.base, encodeURIComponent(id), accessToken());
+      assert.equal(response.status, 400);
+      assert.deepEqual(response.body, { error: { message: INVALID_REQUEST } });
+    }
+    assert.equal(server.lookups.length, 0);
   } finally {
     await server.close();
   }
