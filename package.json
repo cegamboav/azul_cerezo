@@ -15,6 +15,7 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "test": "npm run test --workspaces",
-    "db:bootstrap": "npm run db:bootstrap --workspace @azul/api --"
+    "db:bootstrap": "npm run db:bootstrap --workspace @azul/api --",
+    "db:sync-permissions": "npm run db:sync-permissions --workspace @azul/api --"
   }
 }
