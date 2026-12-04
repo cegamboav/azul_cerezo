@@ -1,6 +1,8 @@
 export const PERMISSIONS = [
   "clients.read",
   "clients.write",
+  "properties.read",
+  "properties.write",
   "quotes.read",
   "quotes.write",
   "quotes.review",
@@ -38,6 +40,8 @@ export const ROLE_NAMES: Record<RoleKey, string> = {
 const coordinatorPermissions = [
   "clients.read",
   "clients.write",
+  "properties.read",
+  "properties.write",
   "quotes.read",
   "quotes.write",
   "quotes.review",

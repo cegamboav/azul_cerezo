@@ -601,6 +601,7 @@ model Property {
 
   @@unique([companyId, id])
   @@index([companyId])
+  @@index([companyId, clientId])
   @@index([clientId])
 }
 

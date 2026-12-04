@@ -3,7 +3,13 @@ import test from "node:test";
 import { PERMISSIONS, ROLE_KEYS, ROLE_NAMES, ROLE_PERMISSIONS } from "./permissions.js";
 
 test("el catálogo y la matriz aprobados quedan en código", () => {
-  assert.equal(PERMISSIONS.length, 14);
+  assert.equal(PERMISSIONS.length, 16);
+  assert.ok(PERMISSIONS.includes("properties.read"));
+  assert.ok(PERMISSIONS.includes("properties.write"));
+  assert.equal(ROLE_PERMISSIONS.ADMIN.includes("properties.read"), true);
+  assert.equal(ROLE_PERMISSIONS.ADMIN.includes("properties.write"), true);
+  assert.equal(ROLE_PERMISSIONS.COORDINATOR.includes("properties.read"), true);
+  assert.equal(ROLE_PERMISSIONS.COORDINATOR.includes("properties.write"), true);
   assert.ok(PERMISSIONS.includes("quotes.send"));
   assert.ok(PERMISSIONS.includes("users.manage"));
   assert.deepEqual(ROLE_PERMISSIONS.OWNER, PERMISSIONS);
