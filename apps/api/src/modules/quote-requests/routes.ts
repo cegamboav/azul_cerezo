@@ -162,7 +162,7 @@ quoteRequestsRouter.post(
 
 async function nextNumber(
   tx: {
-    $queryRawUnsafe: (query: string, ...values: unknown[]) => Promise<unknown>;
+    $executeRawUnsafe: (query: string, ...values: unknown[]) => Promise<unknown>;
     quoteRequest: {
       aggregate: (args: {
         where: { companyId: string };
@@ -172,7 +172,7 @@ async function nextNumber(
   },
   companyId: string,
 ): Promise<number> {
-  await tx.$queryRawUnsafe(
+  await tx.$executeRawUnsafe(
     "SELECT pg_advisory_xact_lock(hashtext($1::text), hashtext($2::text))",
     NUMBER_LOCK_NAMESPACE,
     companyId,

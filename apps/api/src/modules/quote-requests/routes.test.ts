@@ -221,19 +221,24 @@ async function listen(permissions: readonly string[], seed: StoredRequest[] = []
   const store = [...seed];
   const writes: QuoteRequestWrite[] = [];
   const locks: Array<{ namespace?: unknown; companyId?: unknown }> = [];
+  let queryRawCalls = 0;
   const aggregates: Array<{ companyId?: string }> = [];
   const leadLookups: Array<{ id?: string; companyId?: string }> = [];
   const clientLookups: Array<{ id?: string; companyId?: string }> = [];
   const propertyLookups: Array<{ id?: string; companyId?: string }> = [];
   const quoteLookups: Array<Record<string, unknown>> = [];
   const prisma = {
-    $queryRawUnsafe: async (
+    $queryRawUnsafe: async () => {
+      queryRawCalls += 1;
+      throw new Error("Failed to deserialize column of type 'void'.");
+    },
+    $executeRawUnsafe: async (
       _query: string,
       namespace: unknown,
       companyId: unknown,
     ) => {
       locks.push({ namespace, companyId });
-      return [];
+      return 0;
     },
     lead: {
       findFirst: async (args: { where?: { id?: string; companyId?: string } }) => {
@@ -367,6 +372,7 @@ async function listen(permissions: readonly string[], seed: StoredRequest[] = []
     base: `http://127.0.0.1:${port}`,
     writes,
     locks,
+    queryRawCalls: () => queryRawCalls,
     aggregates,
     leadLookups,
     clientLookups,
@@ -502,6 +508,7 @@ test("POST /quote-requests crea una solicitud de lead", async () => {
       clientInput,
       operationalScope: {},
     });
+    assert.equal(server.queryRawCalls(), 0);
     assert.deepEqual(server.locks[0], {
       namespace: "azul-quote-request-number",
       companyId: "company-a",
