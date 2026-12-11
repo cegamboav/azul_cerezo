@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage } from "../features/auth/login-page.jsx";
 import { PasswordChangePage } from "../features/auth/password-change-page.jsx";
+import { HomePage } from "../features/home/home-page.jsx";
 import { QuoteRequestDetailPage } from "../features/quotes/quote-request-detail-page.jsx";
 import { QuoteRequestsPage } from "../features/quotes/quote-requests-page.jsx";
 import { DashboardPage } from "./dashboard-page.jsx";
@@ -21,7 +22,7 @@ export function App() {
           <Route path="/quote-requests/:id" element={<QuoteRequestDetailPage />} />
         </Route>
       </Route>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<HomePage />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
