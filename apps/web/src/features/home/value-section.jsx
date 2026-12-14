@@ -18,8 +18,8 @@ export function ValueSection() {
           </TextLink>
         </div>
         <InteriorVisual
-          tone="wide"
-          label="Wide, sunlit room, a placeholder until the final photograph is ready."
+          src="/images/home/services-move-in-out.jpg"
+          label="Empty sunlit entry with wood floors, a staircase, and windows looking onto trees."
           className="order-2 aspect-[4/3] lg:order-1"
         />
       </div>

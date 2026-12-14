@@ -5,31 +5,31 @@ import { SectionHeading } from "./section-heading.jsx";
 const services = [
   {
     id: "recurring-cleaning",
-    tone: "living",
+    src: "/images/home/services-cleaning.jpg",
     title: "Recurring Cleaning",
     text: "Consistent professional cleaning to keep your home fresh, comfortable, and cared for.",
-    label: "Calm living room with a wide window, placeholder for recurring cleaning.",
+    label: "Linen sectional with navy and burgundy cushions, white hydrangeas, and a dining table in the next room.",
   },
   {
     id: "deep-cleaning",
-    tone: "bedroom",
+    src: "/images/home/services-deep-cleaning.jpg",
     title: "Deep Cleaning",
     text: "A detailed clean designed to refresh your space and take care of the areas that need extra attention.",
-    label: "Quiet bedroom in morning light, placeholder for deep cleaning.",
+    label: "Marble kitchen island with white hydrangeas, a bowl of cherries, and sunlight across white cabinets.",
   },
   {
     id: "move-cleaning",
-    tone: "entry",
+    src: "/images/home/services-move-in-out.jpg",
     title: "Move In / Move Out",
     text: "Detailed cleaning to help make moving into or leaving a home easier.",
-    label: "Bright entryway, placeholder for move-in and move-out cleaning.",
+    label: "Empty sunlit entry with wood floors, a staircase, and windows looking onto trees.",
   },
   {
     id: "custom-cleaning",
-    tone: "kitchen",
+    src: "/images/home/services-deep-cleaning.jpg",
     title: "Customized Cleaning",
     text: "A flexible approach for homes with specific cleaning needs.",
-    label: "Simple kitchen in warm light, placeholder for customized cleaning.",
+    label: "Marble kitchen island with white hydrangeas, a bowl of cherries, and sunlight across white cabinets.",
   },
 ];
 
@@ -58,7 +58,7 @@ export function ServicesSection() {
                 </TextLink>
               </div>
               <div className={reversed ? "lg:col-span-7 lg:col-start-1 lg:row-start-1" : "lg:col-span-7"}>
-                <InteriorVisual tone={service.tone} label={service.label} className="aspect-[5/4]" />
+                <InteriorVisual src={service.src} label={service.label} className="aspect-[5/4]" />
               </div>
             </article>
           );

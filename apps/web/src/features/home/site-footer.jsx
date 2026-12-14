@@ -10,7 +10,11 @@ export function SiteFooter() {
     <footer className="border-t border-[#e4ddd4] bg-white px-5 py-14 sm:px-8">
       <div className="mx-auto grid w-full max-w-6xl gap-10 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] md:items-start">
         <div>
-          <p className="font-brand text-xl tracking-[0.12em] text-ink">AZUL CEREZO</p>
+          <img
+            src="/brand/azul-cerezo-logo.jpg"
+            alt="Azul Cerezo, Precision House Studio"
+            className="h-16 w-auto mix-blend-multiply"
+          />
           <p className="mt-2 text-sm text-[#5F6368]">Professional Cleaning Services</p>
         </div>
         <nav aria-label="Footer">

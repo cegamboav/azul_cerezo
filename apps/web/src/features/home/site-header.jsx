@@ -38,9 +38,12 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#e4ddd4] bg-[#F7F5F1]/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-5 py-4 sm:px-8">
-        <Link to="/" className={`font-brand text-lg tracking-[0.12em] text-ink ${focus}`}>
-          AZUL CEREZO
-          <span className="ml-2 inline-block h-1.5 w-1.5 translate-y-[-1px] rounded-full bg-cerezo" aria-hidden="true" />
+        <Link to="/" className={`shrink-0 ${focus}`}>
+          <img
+            src="/brand/azul-cerezo-logo.jpg"
+            alt="Azul Cerezo, Precision House Studio"
+            className="h-14 w-auto mix-blend-multiply sm:h-16"
+          />
         </Link>
         <nav aria-label="Primary" className="ml-auto hidden items-center gap-6 lg:flex">
           {PUBLIC_NAV.map((item) => (

@@ -22,9 +22,9 @@ export function Hero() {
         </div>
       </div>
       <InteriorVisual
-        tone="living"
-        label="Sunlit living room, a placeholder until the final photograph is ready."
-        className="aspect-[4/5] max-h-[36rem]"
+        src="/images/home/hero.jpg"
+        label="Sunlit living room with a linen sofa, navy and cherry cushions, red flowers, and a white kitchen beyond."
+        className="aspect-[16/9]"
       />
     </section>
   );
