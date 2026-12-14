@@ -18,7 +18,7 @@ export function ValueSection() {
           </TextLink>
         </div>
         <InteriorVisual
-          src="/images/home/services-move-in-out.jpg"
+          src={`${import.meta.env.BASE_URL}images/home/services-move-in-out.jpg`}
           label="Empty sunlit entry with wood floors, a staircase, and windows looking onto trees."
           className="order-2 aspect-[4/3] lg:order-1"
         />

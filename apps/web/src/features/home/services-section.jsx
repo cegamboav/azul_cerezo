@@ -5,28 +5,28 @@ import { SectionHeading } from "./section-heading.jsx";
 const services = [
   {
     id: "recurring-cleaning",
-    src: "/images/home/services-cleaning.jpg",
+    src: `${import.meta.env.BASE_URL}images/home/services-cleaning.jpg`,
     title: "Recurring Cleaning",
     text: "Consistent professional cleaning to keep your home fresh, comfortable, and cared for.",
     label: "Linen sectional with navy and burgundy cushions, white hydrangeas, and a dining table in the next room.",
   },
   {
     id: "deep-cleaning",
-    src: "/images/home/services-deep-cleaning.jpg",
+    src: `${import.meta.env.BASE_URL}images/home/services-deep-cleaning.jpg`,
     title: "Deep Cleaning",
     text: "A detailed clean designed to refresh your space and take care of the areas that need extra attention.",
     label: "Marble kitchen island with white hydrangeas, a bowl of cherries, and sunlight across white cabinets.",
   },
   {
     id: "move-cleaning",
-    src: "/images/home/services-move-in-out.jpg",
+    src: `${import.meta.env.BASE_URL}images/home/services-move-in-out.jpg`,
     title: "Move In / Move Out",
     text: "Detailed cleaning to help make moving into or leaving a home easier.",
     label: "Empty sunlit entry with wood floors, a staircase, and windows looking onto trees.",
   },
   {
     id: "custom-cleaning",
-    src: "/images/home/services-deep-cleaning.jpg",
+    src: `${import.meta.env.BASE_URL}images/home/services-deep-cleaning.jpg`,
     title: "Customized Cleaning",
     text: "A flexible approach for homes with specific cleaning needs.",
     label: "Marble kitchen island with white hydrangeas, a bowl of cherries, and sunlight across white cabinets.",

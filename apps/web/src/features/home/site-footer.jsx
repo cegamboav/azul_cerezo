@@ -11,7 +11,7 @@ export function SiteFooter() {
       <div className="mx-auto grid w-full max-w-6xl gap-10 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] md:items-start">
         <div>
           <img
-            src="/brand/azul-cerezo-logo.jpg"
+            src={`${import.meta.env.BASE_URL}brand/azul-cerezo-logo.jpg`}
             alt="Azul Cerezo, Precision House Studio"
             className="h-16 w-auto mix-blend-multiply"
           />

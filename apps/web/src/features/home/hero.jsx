@@ -22,7 +22,7 @@ export function Hero() {
         </div>
       </div>
       <InteriorVisual
-        src="/images/home/hero.jpg"
+        src={`${import.meta.env.BASE_URL}images/home/hero.jpg`}
         label="Sunlit living room with a linen sofa, navy and cherry cushions, red flowers, and a white kitchen beyond."
         className="aspect-[16/9]"
       />

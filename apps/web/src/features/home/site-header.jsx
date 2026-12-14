@@ -40,7 +40,7 @@ export function SiteHeader() {
       <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-5 py-4 sm:px-8">
         <Link to="/" className={`shrink-0 ${focus}`}>
           <img
-            src="/brand/azul-cerezo-logo.jpg"
+            src={`${import.meta.env.BASE_URL}brand/azul-cerezo-logo.jpg`}
             alt="Azul Cerezo, Precision House Studio"
             className="h-14 w-auto mix-blend-multiply sm:h-16"
           />
