@@ -12,7 +12,7 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename="/azul_cerezo">
       <AuthProvider>
         <App />
       </AuthProvider>
